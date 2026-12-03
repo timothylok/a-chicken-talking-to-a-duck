@@ -696,6 +696,25 @@ NEWS_CLI = "D:/ai/thecolab-skills/skills/nz-news/scripts/cli.py"
 # Words allowed inside a name run without being capitalized themselves.
 _NAME_CONNECTORS = {"of", "the", "and"}
 
+# Fixed Cantonese renderings, substituted for the masked English name when a
+# headline is translated (keys lowercase). Names not listed stay in English.
+PLACE_NAMES_YUE = {
+    "whanganui": "旺阿努伊",
+    "wanganui": "旺阿努伊",
+}
+
+# NZ places that open a headline as a lone capitalized word ("Whanganui
+# residents asked to…" was spoken as 惠康居民 — "Whanganui" read as a common
+# word and mistranslated). The sentence-initial exemption below skips these.
+_NZ_PLACES = {
+    "whanganui", "wanganui", "manawatu", "palmerston", "hamilton", "tauranga",
+    "rotorua", "taupō", "taupo", "napier", "hastings", "gisborne", "whangārei",
+    "whangarei", "dunedin", "invercargill", "queenstown", "nelson", "blenheim",
+    "timaru", "oamaru", "wellington", "christchurch", "auckland", "northland",
+    "waikato", "taranaki", "otago", "southland", "canterbury", "marlborough",
+    "wairarapa", "kapiti", "levin", "masterton", "porirua",
+}
+
 
 def _mask_names(title: str) -> tuple[str, dict[str, str]]:
     # Replace proper-name spans (runs of capitalized words, connectors
@@ -724,7 +743,7 @@ def _mask_names(title: str) -> tuple[str, dict[str, str]]:
             continue
         prefix = title[:run[0].start()].rstrip()
         sentence_initial = not prefix or prefix[-1] in ":.!?–—‘'\"“「"
-        if sentence_initial and len(run) == 1:
+        if sentence_initial and len(run) == 1 and run[0].group().lower() not in _NZ_PLACES:
             continue
         eligible.append(run)
     masked, names = title, {}
@@ -825,7 +844,7 @@ def _translate_headline(title: str) -> str:
             # as noise through TTS, and two of three headlines still land.
             raise ValueError(f"{fault[0]}: {line!r}")
     for placeholder, name in names.items():
-        line = line.replace(placeholder, name)
+        line = line.replace(placeholder, PLACE_NAMES_YUE.get(name.lower(), name))
     # The model occasionally invents an extra 【N】 — drop any left over.
     return re.sub(r"【\d】", "", line)
 
