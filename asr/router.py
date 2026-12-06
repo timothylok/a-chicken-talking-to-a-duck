@@ -927,23 +927,72 @@ def _open_meteo_json(url: str) -> dict:
             time.sleep(0.5)
 
 
-def _weather_today(lang: str = "yue") -> tuple[str, dict]:
-    payload = _open_meteo_json(OPEN_METEO_URL)
-    current = payload["current"]
-    daily = payload["daily"]
-    data = {
-        "temp": round(current["temperature_2m"]),
-        "high": round(daily["temperature_2m_max"][0]),
-        "low": round(daily["temperature_2m_min"][0]),
-        "rain_prob": daily["precipitation_probability_max"][0],
-        "code": current["weather_code"],
+# Second source when open-meteo is unreachable (its connections drop in bursts
+# from this box, 2026-11-17). met.no gives rain amounts, not probabilities.
+MET_NO_URL = "https://api.met.no/weatherapi/locationforecast/2.0/complete?lat=-36.85&lon=174.76"
+
+
+def _met_no_series() -> list[dict]:
+    req = urllib.request.Request(MET_NO_URL, headers={"User-Agent": "voice-os-weather-fallback/1.0"})
+    with urllib.request.urlopen(req, timeout=10) as resp:
+        return json.loads(resp.read())["properties"]["timeseries"]
+
+
+def _met_no_code(symbol: str) -> int:
+    # met.no symbol_code ("lightrainshowers_day") -> nearest WMO code.
+    base = symbol.split("_")[0]
+    for needle, code in (("thunder", 95), ("snow", 73), ("sleet", 67), ("showers", 80),
+                         ("heavyrain", 65), ("rain", 61), ("fog", 45), ("partlycloudy", 2),
+                         ("cloudy", 3), ("fair", 1)):
+        if needle in base:
+            return code
+    return 0
+
+
+def _weather_today_met_no() -> dict:
+    # Next 24 hours stands in for "today": cut at midnight, a late-evening call
+    # would report a one-hour "high" and "low".
+    series = _met_no_series()[:24]
+    temps = [t["data"]["instant"]["details"]["air_temperature"] for t in series]
+    rain_mm = sum((t["data"].get("next_1_hours") or {}).get("details", {}).get("precipitation_amount", 0)
+                  for t in series)
+    first = series[0]["data"]
+    return {
+        "temp": round(temps[0]),
+        "high": round(max(temps)),
+        "low": round(min(temps)),
+        "rain_prob": None,           # met.no has no probability; workflow rules skip None
+        "rain_mm": round(rain_mm, 1),
+        "code": _met_no_code(first["next_1_hours"]["summary"]["symbol_code"]),
+        "source": "met.no",
     }
+
+
+def _weather_today(lang: str = "yue") -> tuple[str, dict]:
+    try:
+        payload = _open_meteo_json(OPEN_METEO_URL)
+        current = payload["current"]
+        daily = payload["daily"]
+        data = {
+            "temp": round(current["temperature_2m"]),
+            "high": round(daily["temperature_2m_max"][0]),
+            "low": round(daily["temperature_2m_min"][0]),
+            "rain_prob": daily["precipitation_probability_max"][0],
+            "code": current["weather_code"],
+        }
+        rain_en = f"{data['rain_prob']}% chance of rain."
+        rain_yue = f"落雨機會百分之{data['rain_prob']}"
+    except OSError as e:
+        log.warning("WEATHER_TODAY: open-meteo failed (%s), using met.no", e)
+        data = _weather_today_met_no()
+        rain_en = f"{data['rain_mm']} mm of rain expected."
+        rain_yue = f"預計雨量{data['rain_mm']}毫米"
     if lang == "en":
         reply = (
             f"Auckland is currently {data['temp']}°C, "
             f"{_describe_weather(data['code'], lang)}. "
             f"Today's high {data['high']}°C, low {data['low']}°C, "
-            f"{data['rain_prob']}% chance of rain."
+            f"{rain_en}"
         )
     else:
         reply = (
@@ -951,7 +1000,7 @@ def _weather_today(lang: str = "yue") -> tuple[str, dict]:
             f"{_describe_weather(data['code'])}。"
             f"今日最高{data['high']}度，"
             f"最低{data['low']}度，"
-            f"落雨機會百分之{data['rain_prob']}"
+            f"{rain_yue}"
         )
     return reply, data
 
@@ -970,17 +1019,10 @@ JACKET_URL = (
 JACKET_IMMINENT_PROB = 60
 
 
-# Second source for JACKET_CHECK when open-meteo is unreachable (its connections
-# drop in bursts from this box, 2026-11-17). met.no gives rain amounts, not
-# probabilities: >= 0.2 mm in the next hour = raining, >= 0.5 mm over the next
-# two hours = imminent (reported as the 60 % threshold value).
-MET_NO_URL = "https://api.met.no/weatherapi/locationforecast/2.0/complete?lat=-36.85&lon=174.76"
-
-
+# JACKET_CHECK's met.no fallback: >= 0.2 mm in the next hour = raining,
+# >= 0.5 mm over the next two hours = imminent (reported as the 60 % threshold).
 def _jacket_met_no() -> tuple[int, int]:
-    req = urllib.request.Request(MET_NO_URL, headers={"User-Agent": "voice-os-weather-fallback/1.0"})
-    with urllib.request.urlopen(req, timeout=10) as resp:
-        series = json.loads(resp.read())["properties"]["timeseries"]
+    series = _met_no_series()
     amounts = [t["data"]["next_1_hours"]["details"]["precipitation_amount"] for t in series[:2]]
     code = 61 if amounts[0] >= 0.2 else 0
     imminent = JACKET_IMMINENT_PROB if sum(amounts) >= 0.5 else 0
