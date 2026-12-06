@@ -6,6 +6,8 @@ const UPSTREAM_TIMEOUT_MS = 55_000;
 // JSON text commands can run long on the box (GENERATE_IMAGE: CPU diffusion,
 // ~60-100 s); audio keeps the short timeout — a phone caller is waiting.
 const TEXT_COMMAND_TIMEOUT_MS = 240_000;
+const TUNNEL_RETRIES = 2;
+const TUNNEL_RETRY_DELAY_MS = 3_000;
 
 // Best-effort per-instance rate limit (no shared store on Vercel functions).
 // Protects the Win11 box from a leaked key or a looping Shortcut: ASR
@@ -132,12 +134,23 @@ export async function POST(request: Request): Promise<Response> {
 
   let upstream: Response;
   try {
-    upstream = await fetch(targetUrl, {
-      method: "POST",
-      headers,
-      body,
-      signal: AbortSignal.timeout(isText ? TEXT_COMMAND_TIMEOUT_MS : UPSTREAM_TIMEOUT_MS),
-    });
+    const send = () =>
+      fetch(targetUrl, {
+        method: "POST",
+        headers,
+        body,
+        signal: AbortSignal.timeout(isText ? TEXT_COMMAND_TIMEOUT_MS : UPSTREAM_TIMEOUT_MS),
+      });
+    upstream = await send();
+    // Cloudflare 530 = the tunnel had no live connection, so the request never
+    // reached the box (safe to resend — no double-run). cloudflared re-registers
+    // within ~5 s of a network blip (2026-12-07), so ride it out instead of
+    // surfacing an error on the phone.
+    for (let retry = 1; upstream.status === 530 && retry <= TUNNEL_RETRIES; retry++) {
+      console.warn("upstream 530, retrying", JSON.stringify({ retry, ms: Date.now() - started }));
+      await new Promise((resolve) => setTimeout(resolve, TUNNEL_RETRY_DELAY_MS));
+      upstream = await send();
+    }
   } catch (err) {
     const e = err as Error & { cause?: { code?: string } };
     fail("unreachable", { name: e?.name, message: e?.message, cause: e?.cause?.code });
