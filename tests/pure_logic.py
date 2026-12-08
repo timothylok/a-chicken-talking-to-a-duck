@@ -111,6 +111,14 @@ for label, ok in [
 ]:
     check_true(f"_FOREIGN_SCRIPT must not flag {label}", not r._FOREIGN_SCRIPT.search(ok))
 
+# Latin-1 accents are only legitimate when copied from the English headline:
+# Turkish "bütün" leaked into the 2026-12-08 briefing through the char-class check.
+check_true("_unsourced_accents flags invented bütün",
+           r._unsourced_accents("喺搞到 bütün cyber hack attack", "What's behind the cyber hack attack") == ["bütün"])
+check_true("_unsourced_accents allows an accented word from the headline",
+           r._unsourced_accents("Pokémon新作", "New Pokémon game announced") == [])
+check_true("_unsourced_accents ignores plain text", r._unsourced_accents("今日落大雨", "Heavy rain") == [])
+
 
 # --- Polymarket spread filter -----------------------------------------------
 # outcomePrices is the bid/ask midpoint: "META dips to $600" read 40% on a book

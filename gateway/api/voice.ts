@@ -63,7 +63,20 @@ function duplicateBody(body: ArrayBuffer): boolean {
   return false;
 }
 
+// Every non-2xx other than 502 (which logs its own reason below) is logged too:
+// a 401 / 409 / 429 reaches the phone as an error but used to leave nothing in
+// Vercel, so the 2026-12-08 10:00 briefing error could not be traced. Only the
+// status and the error string are logged — never audio, transcript or body.
 export async function POST(request: Request): Promise<Response> {
+  const response = await handle(request);
+  if (!response.ok && response.status !== 502) {
+    const error = await response.clone().json().then((b) => b?.error).catch(() => undefined);
+    console.warn("gateway reject", JSON.stringify({ status: response.status, error }));
+  }
+  return response;
+}
+
+async function handle(request: Request): Promise<Response> {
   if (!keyMatches(request.headers.get("authorization"))) {
     return Response.json({ error: "unauthorized" }, { status: 401 });
   }

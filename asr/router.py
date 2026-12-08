@@ -782,6 +782,18 @@ _FOREIGN_SCRIPT = re.compile(
 )
 
 
+_ACCENTED_WORD = re.compile("[A-Za-zÀ-ÿ]*[À-ÿ][A-Za-zÀ-ÿ]*")
+
+
+def _unsourced_accents(line: str, title: str) -> list[str]:
+    # Latin-1 accents pass _FOREIGN_SCRIPT for loanwords (café, Pokémon), but the
+    # model also invents foreign words with them: Turkish "bütün" leaked into the
+    # 2026-12-08 briefing. A legitimate accented word is copied from the English
+    # headline, so one that isn't in it is a hallucination.
+    source = title.lower()
+    return sorted({w for w in _ACCENTED_WORD.findall(line) if w.lower() not in source})
+
+
 def _translate_headline(title: str) -> str:
     # iOS TTS reads English headlines poorly mid-Cantonese, so translate them
     # locally; person and place names stay in English (translating them makes
@@ -831,6 +843,11 @@ def _translate_headline(title: str) -> str:
             return f"wrong script {''.join(sorted(set(stray)))!r}", (
                 "\n記住：譯文淨係准用中文字，唔准夾雜韓文、日文、印度文、"
                 "孟加拉文、阿拉伯文或者任何其他文字。"
+            )
+        invented = _unsourced_accents(line, title)
+        if invented:
+            return f"invented foreign word {invented!r}", (
+                "\n記住：譯文入面唔准有標題冇嘅外語字，淨係用中文。"
             )
         return None
 
