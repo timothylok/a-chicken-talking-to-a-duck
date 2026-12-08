@@ -808,25 +808,32 @@ def _translate_headline(title: str) -> str:
            "抄落譯文度，唔准刪走或者改寫。例：【1】 wins election in 【2】"
            " → 【1】喺【2】贏咗選舉。"
            if names else "")
-        + "除咗【N】代號之外，譯文入面唔准留低任何英文字或者英文詞組，"
+        + "除咗【】入面嘅代號之外，譯文入面唔准留低任何英文字或者英文詞組，"
           "全部都要譯做中文，包括『flooding』『blocked』噉嘅普通英文字。"
         + "只准輸出譯文嗰一句，唔好加編號、引號、解釋：\n"
     )
 
     def ask(extra: str) -> str:
-        payload = json.dumps({
-            "model": OLLAMA_MODEL,
-            "messages": [{"role": "user", "content": instruction + masked + extra}],
-            "stream": False,
-            "keep_alive": "24h",
-        }).encode()
-        req = urllib.request.Request(
-            f"{OLLAMA_URL}/api/chat",
-            data=payload,
-            headers={"Content-Type": "application/json"},
-        )
-        with urllib.request.urlopen(req, timeout=30) as resp:
-            reply = json.loads(resp.read())["message"]["content"]
+        messages = [{"role": "user", "content": instruction + masked + extra}]
+        # Workers AI Llama 70B first (2026-12-08: gemma3:4b gave garbled and
+        # half-English Cantonese); headlines are public text. Local gemma is the fallback.
+        try:
+            reply, _ = _workers_ai_chat(messages, job="headline_translate", max_tokens=200)
+        except Exception as exc:
+            log.warning("Workers AI headline translation failed (%s) -- falling back to local %s", exc, OLLAMA_MODEL)
+            payload = json.dumps({
+                "model": OLLAMA_MODEL,
+                "messages": messages,
+                "stream": False,
+                "keep_alive": "24h",
+            }).encode()
+            req = urllib.request.Request(
+                f"{OLLAMA_URL}/api/chat",
+                data=payload,
+                headers={"Content-Type": "application/json"},
+            )
+            with urllib.request.urlopen(req, timeout=30) as resp:
+                reply = json.loads(resp.read())["message"]["content"]
         line = next(ln for ln in reply.strip().splitlines() if ln.strip())
         line = line.strip().strip('"「」').rstrip("。.．")
         # The model drifts to half-width/spaced brackets — normalize back.
@@ -844,6 +851,9 @@ def _translate_headline(title: str) -> str:
                 "\n記住：譯文淨係准用中文字，唔准夾雜韓文、日文、印度文、"
                 "孟加拉文、阿拉伯文或者任何其他文字。"
             )
+        # Names are masked, so a line still mostly Latin letters is an untranslated headline.
+        if len(re.findall(r"[A-Za-z]", line)) > len(re.findall(r"[一-鿿]", line)):
+            return "mostly English", "\n記住：要譯做中文，唔好留低英文。"
         invented = _unsourced_accents(line, title)
         if invented:
             return f"invented foreign word {invented!r}", (
@@ -2244,7 +2254,7 @@ def _workers_ai_neurons_today() -> float:
     return total
 
 
-def _workers_ai_chat(messages: list) -> "tuple[str, bool]":
+def _workers_ai_chat(messages: list, job: str = "voice_chat", max_tokens: int = OLLAMA_CHAT_MAX_TOKENS) -> "tuple[str, bool]":
     """(reply, truncated) from Workers AI; raises on any failure so the caller falls back."""
     env = {}
     # Only the two Workers AI keys are read: the same .env holds the calendar feed
@@ -2262,7 +2272,7 @@ def _workers_ai_chat(messages: list) -> "tuple[str, bool]":
     req = urllib.request.Request(
         f"https://api.cloudflare.com/client/v4/accounts/{env['CF_ACCOUNT_ID']}/ai/v1/chat/completions",
         data=json.dumps({"model": WORKERS_AI_CHAT_MODEL, "messages": messages,
-                         "max_tokens": OLLAMA_CHAT_MAX_TOKENS}).encode(),
+                         "max_tokens": max_tokens}).encode(),
         headers={"Content-Type": "application/json", "Authorization": f"Bearer {env['CF_AI_TOKEN']}"},
     )
     with urllib.request.urlopen(req, timeout=20) as resp:
