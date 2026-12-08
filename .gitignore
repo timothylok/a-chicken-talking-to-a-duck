@@ -12,6 +12,7 @@ ops/ntfy.json
 # third-party skills junctioned from D:\ai\thecolab-skills (not ours to vendor)
 .claude/skills/*
 !.claude/skills/stock-reports/
+!.claude/skills/ops-watch-jobs/
 .vercel
 # generated draft reports/social posts for ops/nvidia_daily.py — personal drafts, not source
 content/nvidia-daily/
