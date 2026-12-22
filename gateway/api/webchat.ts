@@ -11,7 +11,7 @@
 // This route talks to the ASR service directly instead, same as voice.ts.
 
 const MAX_BODY_BYTES = 2 * 1024; // chat text, not audio
-const COMMAND_TIMEOUT_MS = 240_000; // commands can shell out to CLIs
+const COMMAND_TIMEOUT_MS = 55_000; // public surface: bound how long a request can hold the tunnel (matches maxDuration 60)
 
 const RATE_LIMIT_MAX = 10;
 const RATE_LIMIT_WINDOW_MS = 60_000;
@@ -34,12 +34,29 @@ function rateLimited(ip: string): boolean {
 }
 
 function clientIp(request: Request): string {
+  // Vercel sets x-real-ip / x-vercel-forwarded-for itself and overwrites any
+  // client-supplied value; only fall back to x-forwarded-for off-platform.
+  const platform = request.headers.get("x-real-ip") ?? request.headers.get("x-vercel-forwarded-for");
+  if (platform) return platform.split(",")[0].trim();
   const forwarded = request.headers.get("x-forwarded-for");
   return forwarded ? forwarded.split(",")[0].trim() : "unknown";
 }
 
+// Global ceiling across all IPs: a botnet rotating addresses gets past the
+// per-IP limit, but cannot push more than this through to the Win11 box.
+const GLOBAL_MAX = 30;
+const globalHits: number[] = [];
+
+function globalLimited(): boolean {
+  const now = Date.now();
+  while (globalHits.length > 0 && now - globalHits[0] > RATE_LIMIT_WINDOW_MS) globalHits.shift();
+  if (globalHits.length >= GLOBAL_MAX) return true;
+  globalHits.push(now);
+  return false;
+}
+
 export async function POST(request: Request): Promise<Response> {
-  if (rateLimited(clientIp(request))) {
+  if (rateLimited(clientIp(request)) || globalLimited()) {
     return Response.json({ error: "too many requests, wait a minute" }, { status: 429 });
   }
 
