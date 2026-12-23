@@ -25,6 +25,7 @@ import os
 import shutil
 import subprocess
 import sys
+import time
 from collections import Counter
 from zoneinfo import ZoneInfo
 
@@ -71,8 +72,12 @@ def _vercel() -> str:
 def _fetch(since: dt.datetime) -> "list[dict]":
     cmd = [_vercel(), "logs", "--scope", SCOPE, "--environment", "production", "--no-follow",
            "--no-branch", "--json", "--limit", "1000", "--since", since.strftime("%Y-%m-%dT%H:%M:%SZ")]
-    proc = subprocess.run(cmd, cwd=GATEWAY_DIR, capture_output=True, text=True, encoding="utf-8",
-                          timeout=45, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    for attempt in (1, 2):
+        proc = subprocess.run(cmd, cwd=GATEWAY_DIR, capture_output=True, text=True, encoding="utf-8",
+                              timeout=45, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+        if proc.returncode == 0 or attempt == 2:
+            break
+        time.sleep(8)  # the CLI login file is shared with interactive runs; a refresh race clears itself
     if proc.returncode != 0:
         raise RuntimeError(f"vercel logs exit {proc.returncode}: {proc.stderr.strip()[:200]}")
     entries = []
