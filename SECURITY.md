@@ -44,10 +44,12 @@ Supporting changes (all applied by `ops/harden_voiceasr.ps1`):
   account has no usable home directory, so anything that writes to `~` or
   the system temp must be redirected explicitly.
 
-Cloudflared still runs as `LocalSystem`. It only proxies bytes and does not
-parse untrusted content, so it is lower risk — but moving it to
-`NT SERVICE\Cloudflared` (read access to `C:\Users\timlo\.cloudflared`) is a
-sensible follow-up.
+Cloudflared ran as `LocalSystem` until 2026-12-23; it now runs as
+`NT AUTHORITY\LocalService` with its config and credentials copied to
+`C:\ProgramData\cloudflared\` (the originals under `C:\Users\timlo\.cloudflared`
+are left in place) and Modify only on `logs\cloudflared.log`. The ImagePath
+and ObjectName were set in the service registry key, because `sc.exe config`
+failed silently here. Upgrade or reconfigure it elevated.
 
 ## Measure 2 — keep agent credentials out of the service's reach
 
@@ -175,9 +177,58 @@ nothing new reaches the Win11 box directly:
   explicit Full Control. The service account is now read-only on code
   (write only to `asr\logs` and `asr\cache`). Side effect: the service can
   no longer write `__pycache__`, so Python skips bytecode caching at startup.
-- Cloudflared on `LocalSystem` (lower risk, see above).
+- ~~Cloudflared on `LocalSystem`~~ **Closed 2026-12-23**: runs as
+  `LocalService`, see Measure 1.
 - Ollama listens on localhost with no auth; a compromised service account
   can use it (reply-only — it cannot trigger commands).
+
+## Cyberattack hardening pass (2026-12-23)
+
+Scenario: a targeted attack on the public Vercel gateway and this PC.
+
+Vercel edge (project `a-chicken-talking-to-a-duck`, Hobby plan):
+
+- Custom WAF rules, limit 3 per project (2 live, 1 free; they cannot be merged,
+  one action per rule): `webchat-flood-limit` (rate limit `/api/webchat`
+  30 per 60 s per IP, 5 min) and `block-scanner-paths` (deny `/.env`, `/.git`,
+  `/wp-` prefixes). Managed with the `vercel firewall` CLI; the Vercel MCP
+  cannot read this project's firewall.
+- `/api/webchat`: 10/min per IP plus a global 30/min cap, command timeout 55 s,
+  `maxDuration` 60; client IP from `x-real-ip` / `x-vercel-forwarded-for`.
+- `vercel.json` headers on `/api/*` and the public pages: HSTS, nosniff,
+  no-referrer, Permissions-Policy (`microphone=(self)` for `chat.html`),
+  no-store; CSP and `X-Frame-Options: DENY` on the pages. `/dashboard` is
+  deliberately excluded.
+- All 7 env vars are Production-only and `sensitive`. Preview deployments sit
+  behind SSO protection. Never `vercel env rm <name> preview`: it deletes the
+  whole variable (patch targets through the API instead).
+
+This PC:
+
+- RDP rules (TCP/UDP-In) limited to `LocalSubnet,100.64.0.0/10` (Tailscale).
+- Postgres `listen_addresses = 'localhost'` (backup `postgresql.conf.bak-20261223`).
+- Cloudflared on `LocalService` (Measure 1) and upgraded to 2026.12.2.
+
+Secrets and detection:
+
+- `ops/secret_scan.py`, run first by `ops/githooks/pre-commit`: blocks staged
+  secret patterns and sensitive filenames (`.env.example` allowed); prints
+  only a 6-character prefix; opt-out marker `secret-scan: ignore`. The repo is
+  public. A scan of all 327 commits found no secrets.
+- "VoiceOS Gateway Watch" (`ops/gateway_watch.py`, every 5 min) polls
+  production request logs and pushes ntfy + Discord on any 5xx or 10 or more
+  4xx in a window (status codes and counts only; firewall denies never reach
+  the function so they are not counted). A crash does not change the Task
+  Scheduler result; it shows as a Discord message and in the day's log.
+- A Cloudflare API token (`cfut_`) had been pasted into
+  `.claude/settings.local.json` allow entries; the entries were removed. The
+  token itself was not revoked (owner recognised it).
+
+Not done: rotating `VOICE_GATEWAY_KEY`, the Slack tokens and the Cloudflare
+Access service token; an incident runbook; BitLocker, Defender ASR rules,
+auto-update and scheduled-task script ACL checks. Other listeners seen and
+left as they were: Jellyfin 8096, node 3000, Toolkit 19999/30002, Dropbox
+17500 (firewall rule allows any address), SMB 445.
 
 ## File handling (audited 2026-07-16)
 
