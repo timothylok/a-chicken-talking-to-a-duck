@@ -281,7 +281,9 @@ _BIN_STREAMS = [("rubbish", "垃圾"), ("food_scraps", "廚餘"), ("recycling", 
 
 def _bin_next_dates() -> dict:
     args = ["--property-id", BIN_ADDRESS] if BIN_ADDRESS.isdigit() else [BIN_ADDRESS]
-    return _run_skill(BINS_CLI, "--json", *args)["household"]["next_dates"]
+    data = _run_skill(BINS_CLI, "--json", *args)
+    # The skill moved the property under "results" (2026-12); accept both shapes.
+    return data.get("results", [data])[0]["household"]["next_dates"]
 
 
 _BIN_LABELS_EN = {"rubbish": "rubbish", "food_scraps": "food scraps", "recycling": "recycling"}
@@ -323,6 +325,14 @@ def _bin_day(lang: str = "yue") -> tuple[str, dict] | str:
 GROCER_CLI = "D:/ai/thecolab-skills/skills/grocer-nz/scripts/cli.py"
 MILK_STORES = os.environ.get("MILK_STORES", "45,246,315,365")
 MILK_PRODUCTS = os.environ.get("MILK_PRODUCTS", "5449,4068,5506,5456")
+# --refresh rewrites the cached files, and Windows refuses to replace one that
+# another call has open, so grocer calls in this process take turns.
+_GROCER_LOCK = threading.Lock()
+
+
+def _run_grocer(*args: str) -> dict:
+    with _GROCER_LOCK:
+        return _run_skill(GROCER_CLI, "--refresh", *args, "--json", timeout=45)
 
 
 def _milk_rows() -> list[dict]:
@@ -345,9 +355,7 @@ def _milk_rows() -> list[dict]:
     store_args = [a for s in MILK_STORES.split(",") for a in ("--store-id", str(int(s)))]
     # --refresh (global flag, before the subcommand): the CLI caches parquet
     # forever otherwise, freezing prices at first download.
-    return _run_skill(
-        GROCER_CLI, "--refresh", "query", sql, *store_args, "--json", timeout=45,
-    )["rows"]
+    return _run_grocer("query", sql, *store_args)["rows"]
 
 
 def _milk_prices(lang: str = "yue") -> tuple[str, dict] | str:
@@ -392,11 +400,11 @@ def _milk_drop_line() -> "str | None":
     if not rows:
         return None
     top = rows[0]
-    history = _run_skill(
-        GROCER_CLI, "--refresh", "query",
+    history = _run_grocer(
+        "query",
         f"select price_cent, updated_at from history where store_id = {int(top['store_id'])} "
         "order by updated_at desc",
-        "--product", str(top["product_id"]), "--limit", "10", "--json", timeout=45,
+        "--product", str(top["product_id"]), "--limit", "10",
     )["rows"]
     today = dt.datetime.now(NZ_TZ).date()
     prev = next(
