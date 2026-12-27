@@ -234,6 +234,10 @@ ASR service (AppEnvironmentExtra REG_MULTI_SZ under the service's Parameters key
 - **Tunnel** — only Cloudflare → the ASR service; no direct public access to the Win11 machine.
 - **Local ASR + agents** — never exposed directly; only reachable via the tunnel.
 
+#### Incident response
+
+Suspected attack or leak: follow `INCIDENT.md` (first draft 2026-12-24, scenarios A-F, untested).
+
 #### Rotating `VOICE_GATEWAY_KEY`
 
 Rotate immediately if the phone is lost or the key may have leaked; otherwise yearly. Steps: skill `ops-watch-jobs`.

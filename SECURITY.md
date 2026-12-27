@@ -224,8 +224,10 @@ Secrets and detection:
   `.claude/settings.local.json` allow entries; the entries were removed. The
   token itself was not revoked (owner recognised it).
 
+A first-draft incident runbook is in `INCIDENT.md` (untested, no drill yet).
+
 Not done: rotating `VOICE_GATEWAY_KEY`, the Slack tokens and the Cloudflare
-Access service token; an incident runbook; BitLocker, Defender ASR rules,
+Access service token; BitLocker, Defender ASR rules,
 auto-update and scheduled-task script ACL checks. Other listeners seen and
 left as they were: Jellyfin 8096, node 3000, Toolkit 19999/30002, Dropbox
 17500 (firewall rule allows any address), SMB 445.

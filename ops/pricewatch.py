@@ -106,7 +106,6 @@ def _parse_trademe_searches(raw: str) -> list[tuple[str, float]]:
 
 TRADEME_SEARCHES = _parse_trademe_searches(os.environ.get("PRICEWATCH_TRADEME_SEARCHES", "Nintendo Switch 2|400"))
 DEFAULT_URLS = (
-    "https://glenfield.shop.thebottleo.co.nz/lines/aberlour-12-year-old-double-cask-matured-700ml,"
     "https://www.superliquor.co.nz/aberlour-12yo-double-cask-matured-single-malt-700ml,"
     "https://www.footlocker.co.nz/en/product/jordan-1-mid-se-men-shoes/284106302504.html"
 )
