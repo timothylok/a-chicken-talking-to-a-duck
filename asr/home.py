@@ -8,6 +8,7 @@ never reaches the VoiceASR service.
 import datetime as dt
 import json
 import os
+import re
 import zoneinfo
 
 _ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -75,8 +76,27 @@ def water_line(item: dict) -> str:
     return f"{where}而家停緊水"
 
 
+# The Cantonese voice mangles English, so only the place name stays in English.
+_ROAD_WORDS = (("auckland harbour bridge", "海港大橋"), ("harbour bridge", "海港大橋"),
+               ("on-ramp", "入口"), ("off-ramp", "出口"), ("northbound", "北行"), ("southbound", "南行"),
+               ("eastbound", "東行"), ("westbound", "西行"))
+
+
+def _road_name(location: str) -> str:
+    text = re.sub(r"^SH ?\d+[A-Z]? ", "", location.strip(), flags=re.IGNORECASE)
+    found = []
+    for english, yue in _ROAD_WORDS:
+        text, n = re.subn(re.escape(english), "", text, flags=re.IGNORECASE)
+        if n:
+            found.append(yue)
+    name = re.sub(r"\b(street|road|avenue|drive)\b", "", text, flags=re.IGNORECASE)
+    name = " ".join(name.replace(",", " ").split())
+    direction = "".join(w for w in found if w.endswith("行"))
+    return name + direction + "".join(w for w in found if not w.endswith("行"))
+
+
 def road_line(item: dict) -> str:
-    where = (item.get("location") or "").removeprefix("SH 1 ").removeprefix("SH 18 ").strip()
+    where = _road_name(item.get("location") or "")
     start = item.get("start")
     later = f"{_clock(start)}起" if start and parse_time(start) > dt.datetime.now(NZ_TZ) else ""
     return f"{where}{later}{_IMPACTS.get(item.get('impact'), '有事')}"
