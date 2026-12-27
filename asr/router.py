@@ -25,6 +25,7 @@ import zoneinfo
 import health
 import home
 import recall
+import websearch
 
 log = logging.getLogger("router")
 
@@ -1664,11 +1665,15 @@ def _briefing_health() -> str:
     return health.briefing_line(dt.datetime.now(NZ_TZ))
 
 
+def _briefing_home() -> str:
+    return home.briefing_line()
+
+
 def _build_morning_briefing() -> str:
     # Compose existing sections; a failed source drops out instead of
     # killing the whole briefing.
     sections = []
-    for fn in (_weather_today, _briefing_agenda, _milk_drop_line, _briefing_premarket, _briefing_health, _news_headlines):
+    for fn in (_weather_today, _briefing_home, _briefing_agenda, _milk_drop_line, _briefing_premarket, _briefing_health, _news_headlines):
         try:
             part = fn()
             if isinstance(part, tuple):  # runners that also return history data
@@ -1793,6 +1798,16 @@ COMMANDS = {
         "run": home.road_reply,
         # Macros use this instead: nothing to say when the road is clear.
         "brief": home.road_brief,
+    },
+    "STADIUM_EVENTS": {
+        "phrases": [
+            "球場活動", "球場有咩活動", "有咩活動", "有冇球賽", "伊甸園球場", "球场活动", "有什么活动", "stadium events", "eden park",
+        ],
+        "destructive": False,
+        "no_bias": True,
+        # Event titles are English names: the comma pause would split them.
+        "pause_english": False,
+        "run": home.events_reply,
     },
     "SCHOOL_HOLIDAYS": {
         "phrases": [
@@ -2014,6 +2029,13 @@ COMMANDS = {
         "destructive": False,
         "run": lambda: "講記唔記得加埋想搵嘅嘢，例如：記唔記得上次幾時提我針灸",
     },
+    "WEB_SEARCH": {
+        # Matched by prefix in route() via websearch.PREFIXES -- a listing stub like RECALL.
+        "phrases": ["上網搵", "上網查", "web search"],
+        "destructive": False,
+        "no_bias": True,
+        "run": lambda: "講上網搵加埋想知嘅嘢，例如：上網搵奧克蘭有咩新餐廳",
+    },
     "FAST_START": {
         # Matched in route() via health.handle(), not exact phrase -- listed
         # here so it appears in LIST_COMMANDS, the home page, and the Whisper prompt.
@@ -2097,7 +2119,7 @@ _MACROS_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "o
 # Real dispatch for these 5 is intercepted by regex before the COMMANDS loop
 # (see route()); their registered "run" is just a usage-hint lambda, so
 # chaining them would silently produce a nonsense reply, not an error.
-_MACRO_STUB_IDS = {"CREATE_REMINDER", "RECALL", "FAST_START", "FAST_STOP", "LOG_WEIGHT", "LOG_WORKOUT", "GENERATE_IMAGE", "STOCK_ANALYSIS", "POLYMARKET_ODDS", "PINE_INDICATOR", "PINE_STRATEGY"}
+_MACRO_STUB_IDS = {"CREATE_REMINDER", "RECALL", "WEB_SEARCH", "FAST_START", "FAST_STOP", "LOG_WEIGHT", "LOG_WORKOUT", "GENERATE_IMAGE", "STOCK_ANALYSIS", "POLYMARKET_ODDS", "PINE_INDICATOR", "PINE_STRATEGY"}
 # Not "destructive" but its run() schedules os._exit(0) via a 2s timer and
 # returns immediately, assuming "reply first, then exit" is atomic -- chained
 # with slower steps after it, the process can exit mid-macro.
@@ -2280,7 +2302,7 @@ def _workers_ai_chat(messages: list, job: str = "voice_chat", max_tokens: int = 
         try:
             with open(WORKERS_AI_LEDGER, "a", encoding="utf-8") as f:
                 f.write(json.dumps({"day": _utc_day(), "neurons": round(float(neurons), 2),
-                                    "job": "voice_chat"}) + "\n")
+                                    "job": job}) + "\n")
         except OSError as exc:
             log.warning("could not record Workers AI usage: %s", exc)
     choice = body["choices"][0]
@@ -2422,6 +2444,52 @@ def _recall(text: str) -> dict:
             "reply": _pause_before_chinese(_localize_places(reply or "搵唔到有關嘅紀錄"))}
 
 
+def _web_search(text: str) -> dict:
+    # 上網搵…: Tavily finds pages, the chat model phrases a reply from them.
+    # Reply-only like the chat fallback: web text is untrusted and never routed
+    # into COMMANDS. command=None / status "search" keeps it out of the Notion
+    # mirror, and out of the chat replay so page text can't steer later turns.
+    query = websearch.extract_query(text)
+    if not query:
+        return {"command": None, "status": "search", "reply": "你想上網搵乜嘢？"}
+    key = websearch.load_key()
+    if not key:
+        return {"command": None, "status": "search", "reply": "上網搜尋未設定好，要先加搜尋服務嘅密碼匙"}
+    try:
+        results = websearch.search(query, key)
+    except websearch.QuotaError:
+        return {"command": None, "status": "search", "reply": "上網搜尋今個月嘅用量用晒，或者太密，遲啲再試"}
+    except Exception as exc:
+        log.error("web search failed: %s", exc)
+        return {"command": None, "status": "search", "reply": "而家上唔到網搵嘢，遲啲再試"}
+    if not results:
+        return {"command": None, "status": "search", "reply": "上網搵唔到有關嘅資料"}
+    messages = websearch.messages(query, results, dt.datetime.now(NZ_TZ))
+    try:
+        reply, _ = _workers_ai_chat(messages, job="web_search")
+    except Exception as exc:
+        log.warning("Workers AI search summary failed (%s) -- using local %s", exc, OLLAMA_CHAT_MODEL)
+        payload = json.dumps({"model": OLLAMA_CHAT_MODEL, "messages": messages, "stream": False, "think": False,
+                              "keep_alive": "24h", "options": {"num_predict": OLLAMA_CHAT_MAX_TOKENS}}).encode()
+        req = urllib.request.Request(f"{OLLAMA_URL}/api/chat", data=payload,
+                                     headers={"Content-Type": "application/json"})
+        try:
+            with urllib.request.urlopen(req, timeout=OLLAMA_CHAT_TIMEOUT) as resp:
+                reply = json.loads(resp.read()).get("message", {}).get("content", "")
+        except Exception as exc2:
+            log.error("web search summary failed: %s", exc2)
+            return {"command": None, "status": "search", "reply": "搵到資料，但係整理唔到，遲啲再試"}
+    reply = re.sub(r"<think>.*?</think>", "", reply, flags=re.S)
+    reply = re.sub(r"[（(][^）)]*[）)]", "", reply)
+    reply = "".join(re.findall(r".+?[。！？!?…]+[」』）)\"']*|.+$", reply, re.S)[:3]).strip()
+    if websearch.unsafe(reply):
+        log.warning("web search reply withheld: %r", reply)
+        return {"command": None, "status": "search", "reply": "搵到嘅資料有可疑內容，我唔讀出嚟"}
+    return {"command": None, "status": "search",
+            "reply": _pause_before_chinese(_localize_places(reply or "上網搵唔到有關嘅資料")),
+            "data": {"query": query, "sources": websearch.source_names(results)}}
+
+
 def record_history(text: str, outcome: dict, source: str = "voice") -> None:
     # Local source of truth for conversation history (chat included);
     # ops/notion_sync.py mirrors command entries to Notion. Best-effort:
@@ -2561,6 +2629,10 @@ def _execute(command_id: str, source: str = "voice", lang: str = "yue") -> dict:
             _web_slots.release()
 
 
+BUS_PHRASES = {"巴士", "巴士幾時", "幾時有巴士", "巴士幾時到", "巴士時間", "巴士时间", "巴士班次",
+               "bus", "bustimes", "bustime", "whenisthebus", "nextbus"}
+
+
 def route(text: str, source: str = "voice", lang: str = "yue") -> dict:
     text = _fix_homophones(text)
     phrase = _normalize(text)
@@ -2589,6 +2661,9 @@ def route(text: str, source: str = "voice", lang: str = "yue") -> dict:
 
     if source != "web" and phrase.startswith(recall.PREFIXES):
         return _recall(text)
+
+    if source != "web" and phrase.startswith(websearch.PREFIXES):
+        return _web_search(text)
 
     # Fasting / weight / workout log: deterministic regex parsing in
     # health.py (no LLM), personal, so never reachable from the public web.
@@ -2639,5 +2714,10 @@ def route(text: str, source: str = "voice", lang: str = "yue") -> dict:
                   else "Sorry, I didn't understand that. Try asking about weather or fuel prices, "
                        "or type 'list commands' to see what I can answer.")
         return {"command": None, "status": "no_match", "reply": reply}
+
+    # Bus times were removed 2026-12-28 (Auckland Transport now needs a key); the
+    # chat model would otherwise offer to look up routes it can't.
+    if phrase in BUS_PHRASES:
+        return {"command": None, "status": "no_match", "reply": "巴士時間已經取消咗，請用AT Mobile睇"}
 
     return _ollama_fallback(text)

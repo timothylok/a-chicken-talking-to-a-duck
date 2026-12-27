@@ -1,4 +1,4 @@
-"""Spoken replies for the home alert watch and school holidays.
+"""Spoken replies for the home alert watch, stadium events and school holidays.
 
 Reads only local files: asr/cache/home_watch.json (written by ops/home_watch.py,
 runs as the user) and ops/school_terms.json. No network, so the home location
@@ -16,6 +16,7 @@ CACHE = os.path.join(_ROOT, "asr", "cache", "home_watch.json")
 TERMS = os.path.join(_ROOT, "ops", "school_terms.json")
 NZ_TZ = zoneinfo.ZoneInfo("Pacific/Auckland")
 STALE = dt.timedelta(minutes=90)
+EVENTS_STALE = dt.timedelta(hours=36)  # event listings are fetched once a day
 
 _HAZARDS = (("rain", "大雨"), ("wind", "強風"), ("thunder", "雷暴"), ("snow", "落雪"),
             ("tsunami", "海嘯"), ("fire", "火警"), ("flood", "水浸"))
@@ -44,7 +45,7 @@ def unexpired(items: list) -> list:
     return [i for i in items if not i.get("expires") or parse_time(i["expires"]) > now]
 
 
-def _section(name: str, any_age: bool = False) -> "list | None":
+def _section(name: str, any_age: bool = False, limit: dt.timedelta = STALE) -> "list | None":
     """Items from the last good check, or None when missing or stale."""
     try:
         with open(CACHE, encoding="utf-8") as f:
@@ -54,7 +55,7 @@ def _section(name: str, any_age: bool = False) -> "list | None":
         age = dt.datetime.now(NZ_TZ) - dt.datetime.fromisoformat(section["at"])
     except (OSError, KeyError, TypeError, ValueError):
         return None
-    return section["items"] if age <= STALE else None
+    return section["items"] if age <= limit else None
 
 
 def alert_line(item: dict) -> str:
@@ -133,6 +134,51 @@ def road_reply() -> str:
 def road_brief() -> str:
     """For the leaving-home macro: silent unless something is wrong."""
     return road_reply() if _section("road") else ""
+
+
+def event_line(item: dict) -> str:
+    """Place and title, without a time: the listings never publish one."""
+    venue = item["venue"].replace("Eden Park", "伊甸園球場")
+    title = re.sub(r"\s+20\d\d(/\d\d)?\s+Season$", "", item["title"], flags=re.IGNORECASE)
+    title = re.sub(r"\s+vs?\.?\s+", "對", title, flags=re.IGNORECASE)
+    return f"{venue}有{title}"
+
+
+def _events(days: int) -> "list | None":
+    items = _section("events", limit=EVENTS_STALE)
+    if items is None:
+        return None
+    today = dt.datetime.now(NZ_TZ).date()
+    return [i for i in items if 0 <= (dt.date.fromisoformat(i["date"]) - today).days <= days]
+
+
+def events_reply() -> tuple:
+    items = _events(7)
+    if items is None:
+        return "球場活動資料未更新", None
+    if not items:
+        return "今日同未來七日，球場暫時冇公佈單日活動", {"events": []}
+    today = dt.datetime.now(NZ_TZ).date().isoformat()
+    parts = [("今日" if i["date"] == today else _day(i["date"])) + event_line(i) for i in items[:4]]
+    if items[0]["date"] != today:
+        parts.insert(0, "今日冇球場活動")
+    if len(items) > 4:
+        parts.append(f"仲有{len(items) - 4}個活動")
+    return "。".join(parts), {"events": [{k: i[k] for k in ("title", "venue", "date")} for i in items]}
+
+
+def briefing_line() -> str:
+    """For the morning briefing: only what affects today, silent when stale."""
+    now = dt.datetime.now(NZ_TZ)
+    parts = [alert_line(i) for i in unexpired(_section("alerts") or [])[:2]]
+    water = [i for i in _section("water") or [] if i.get("status") != "planned"
+             or (i.get("start") and parse_time(i["start"]).date() <= now.date())]
+    parts += [water_line(i) for i in water[:1]]
+    closed = [i for i in _section("road") or [] if i.get("impact") == "Road Closed"]
+    if closed:
+        parts.append("公路消息：" + "，".join(road_line(i) for i in closed[:2]))
+    parts += [f"今日{event_line(i)}，附近可能塞車" for i in (_events(0) or [])[:1]]
+    return "。".join(parts)
 
 
 def load_events() -> list:

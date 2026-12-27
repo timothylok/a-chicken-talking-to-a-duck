@@ -31,6 +31,8 @@ DESCRIPTIONS = {
     "HOME_ALERTS": "屋企附近有冇官方緊急警報或者天氣警告",
     "WATER_OUTAGE": "屋企附近有冇Watercare停水",
     "MOTORWAY_CHECK": "Harbour Bridge同一號公路有冇封路或者延誤",
+    "STADIUM_EVENTS": "今日同未來七日伊甸園球場、Go Media Stadium等場地嘅單日活動，嗰日附近可能塞車",
+    "WEB_SEARCH": "上網搵答案：講「上網搵」加埋想知嘅嘢（例：上網搵奧克蘭有咩新餐廳）——問題會送去Tavily搜尋同Cloudflare整理，答案淨係讀出嚟，唔會執行指令",
     "SCHOOL_HOLIDAYS": "下次學校假期或者開學日",
     "BIN_DAY": "報告屋企下次收垃圾、廚餘同回收嘅日子",
     "MILK_PRICES": "比較附近超市3公升標準牛奶價錢，最平排最先",
@@ -38,7 +40,7 @@ DESCRIPTIONS = {
     "EARTHQUAKES": "報告紐西蘭最近一次有感地震：幾耐之前、邊度、幾多級、幾深",
     "NEWS_HEADLINES": "用廣東話讀出紐西蘭今日三條頭條新聞（人名地名保留英文）",
     "JACKET_CHECK": "出門前檢查：而家有冇落雨、兩個鐘內會唔會落雨，話你知使唔使帶遮帶褸",
-    "MORNING_BRIEFING": "一次過講晒：今日天氣同三條新聞",
+    "MORNING_BRIEFING": "一次過講晒：今日天氣、行程同三條新聞；屋企附近有警報、停水、封路或者球場活動先會加一句",
     "QUOTE_OF_DAY": "隨機講一句周星馳電影金句",
     "MOVIE_QUOTE": "隨機講一句港產片對白，會講埋戲名同角色",
     "SCHEDULE_TODAY": "讀出你Google日曆今日嘅安排：幾點、咩事，冇嘢就話你知冇安排",
@@ -61,8 +63,8 @@ DESCRIPTIONS = {
 # New commands: add the ID to a group here as well as DESCRIPTIONS; anything
 # unlisted falls into an automatic 其他 group so the hook never breaks.
 CATEGORIES = [
-    ("天氣出行", ["WEATHER_TODAY", "WEATHER_COMPARE", "JACKET_CHECK", "TIDE_TIMES", "HOME_ALERTS", "WATER_OUTAGE", "MOTORWAY_CHECK", "SCHOOL_HOLIDAYS"]),
-    ("生活資訊", ["FUEL_PRICES", "BIN_DAY", "MILK_PRICES", "MORTGAGE_RATES", "STOCK_ANALYSIS", "POLYMARKET_ODDS", "PINE_INDICATOR", "PINE_STRATEGY", "EARTHQUAKES", "NEWS_HEADLINES"]),
+    ("天氣出行", ["WEATHER_TODAY", "WEATHER_COMPARE", "JACKET_CHECK", "TIDE_TIMES", "HOME_ALERTS", "WATER_OUTAGE", "MOTORWAY_CHECK", "STADIUM_EVENTS", "SCHOOL_HOLIDAYS"]),
+    ("生活資訊", ["FUEL_PRICES", "BIN_DAY", "MILK_PRICES", "MORTGAGE_RATES", "STOCK_ANALYSIS", "POLYMARKET_ODDS", "PINE_INDICATOR", "PINE_STRATEGY", "EARTHQUAKES", "NEWS_HEADLINES", "WEB_SEARCH"]),
     ("日程提醒", ["MORNING_BRIEFING", "SCHEDULE_TODAY", "CREATE_REMINDER", "RECALL"]),
     ("健康記錄", ["FAST_START", "FAST_STOP", "FAST_STATUS", "LOG_WEIGHT", "LOG_WORKOUT"]),
     ("玩吓", ["QUOTE_OF_DAY", "MOVIE_QUOTE", "GENERATE_IMAGE"]),
@@ -82,7 +84,7 @@ AUTOMATIONS = [
     ("", "每五分鐘", "檢查Cloudflare通道有冇斷線，斷咗就推送通知去手機"),
     ("", "每五分鐘", "檢查Vercel gateway有冇出錯，或者突然有大量被拒絕嘅請求（可能有人試key），有就推送通知去手機"),
     ("04:32", "凌晨4點32分", "自動清理舊紀錄：傾偈內容留30日，系統日誌留90日，指令紀錄長期保存"),
-    ("", "每三十分鐘", "屋企警報監察：附近有新嘅官方緊急警報、天氣警告或者Watercare停水就推送通知去手機；學校假期同開學前一個禮拜內提一次"),
+    ("", "每三十分鐘", "屋企警報監察：附近有新嘅官方緊急警報、天氣警告或者Watercare停水就推送通知去手機；學校假期同開學前一個禮拜內提一次；球場有活動嗰日朝早提你可能塞車；自己揀嘅車同產品有新回收就通知"),
     ("", "每分鐘", "檢查提醒事項，到咗指定時間就推送通知去手機"),
     ("06:20", "朝早6點20分", "落雨機率高過7成就推送通知提你帶遮"),
     ("", "每分鐘", "執行自訂工作流規則：聽日收垃圾今晚提你、指令出錯即刻通知"),

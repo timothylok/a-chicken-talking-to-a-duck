@@ -27,6 +27,8 @@ Say something in Cantonese to an iOS Shortcut and it speaks the answer back:
 - **分析股票 AAPL** — ticker price, technicals (RSI, moving averages), and a local LLM's spoken 買入/持有/沽出 take — explicitly not investment advice
 - **今日金句 / 電影金句** — Stephen Chow and HK movie quotes, because a voice assistant should have some personality
 - **畫 一隻太空貓** (Slack only) — a local Stable Diffusion model (LCM, CPU — the GPU stays reserved for speech + chat) draws it and the image lands in the channel about a minute later, fully offline
+- **球場活動** — single-day events at Eden Park and Auckland's stadiums in the next week, with a traffic heads-up on the day
+- **上網搵 + question** — web search (Tavily) summarised in one to three spoken sentences; needs a `TAVILY_API_KEY`
 - **系統狀態 / 重啟語音系統** — system health and voice-triggered service restart
 
 Anything that isn't a command falls through to a chat model (Cloudflare Workers AI, with a local Ollama fallback) that replies in spoken Cantonese — and by design its output can *never* trigger a command.

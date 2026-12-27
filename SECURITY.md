@@ -111,6 +111,17 @@ local. Local Ollama is the fallback when Cloudflare is unreachable or the day's
 neuron ledger passes 8,500. The service reads only `CF_ACCOUNT_ID` / `CF_AI_TOKEN`
 from the repo-root `.env`; it does not read the other keys there.
 
+**Amendment — web search (owner request, 2026-12-28):** 上網搵… sends the words
+after the prefix to Tavily, and those words plus the results to Workers AI (local
+Ollama if that fails). Only an explicit prefix triggers it; history, health and
+reminders are never included. The service reads `TAVILY_API_KEY` from `.env`. Results
+are untrusted: in testing Llama 3.3 repeated a planted "call this number to verify
+your bank account" despite the prompt, so `asr/websearch.py` drops AI-directed
+sentences before the model sees them and withholds replies containing phone numbers,
+links or bank/password requests. Both are pattern filters, not a guarantee; false
+facts on a page can still be read out. The reply is only spoken, never routed into
+`COMMANDS`, and the public web chat cannot reach it.
+
 **Writes — marker-file hand-off** (as above), plus an idempotency key in the
 marker and the existing spoken-確認 flow for anything destructive. Not yet
 exercised; build it when the first write integration lands.
