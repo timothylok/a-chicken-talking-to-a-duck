@@ -181,6 +181,15 @@ def briefing_line() -> str:
     return "。".join(parts)
 
 
+def warnings_reply() -> str:
+    """The briefing's warnings on their own; unlike there, missing data is said aloud."""
+    line = briefing_line()
+    missing = any(_section(name) is None for name in ("alerts", "water", "road"))
+    if missing:
+        return (line + "。" if line else "") + "部分警報資料未更新"
+    return line or "而家冇警報、停水或者封路要留意"
+
+
 def load_events() -> list:
     with open(TERMS, encoding="utf-8") as f:
         return json.load(f)["events"]

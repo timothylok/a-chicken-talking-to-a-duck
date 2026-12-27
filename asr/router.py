@@ -1809,6 +1809,16 @@ COMMANDS = {
         "pause_english": False,
         "run": home.events_reply,
     },
+    "HOME_WARNINGS": {
+        "phrases": [
+            "警告", "warnings", "warning", "早晨警告", "早晨warnings", "早晨warning", "morning warnings", "有冇warning", "有咩要留意",
+            "今朝有咩要留意", "有咩警告",
+        ],
+        "destructive": False,
+        "no_bias": True,
+        "pause_english": False,
+        "run": home.warnings_reply,
+    },
     "SCHOOL_HOLIDAYS": {
         "phrases": [
             "幾時放假", "幾時放學校假", "學校假期", "幾時開學", "几时放假", "几时开学", "school holidays", "school terms",

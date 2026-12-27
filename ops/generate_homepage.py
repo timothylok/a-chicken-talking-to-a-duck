@@ -33,6 +33,7 @@ DESCRIPTIONS = {
     "MOTORWAY_CHECK": "Harbour Bridge同一號公路有冇封路或者延誤",
     "STADIUM_EVENTS": "今日同未來七日伊甸園球場、Go Media Stadium等場地嘅單日活動，嗰日附近可能塞車",
     "WEB_SEARCH": "上網搵答案：講「上網搵」加埋想知嘅嘢（例：上網搵奧克蘭有咩新餐廳）——問題會送去Tavily搜尋同Cloudflare整理，答案淨係讀出嚟，唔會執行指令",
+    "HOME_WARNINGS": "一次過講今朝要留意嘅嘢：警報、停水、封路同球場活動",
     "SCHOOL_HOLIDAYS": "下次學校假期或者開學日",
     "BIN_DAY": "報告屋企下次收垃圾、廚餘同回收嘅日子",
     "MILK_PRICES": "比較附近超市3公升標準牛奶價錢，最平排最先",
@@ -63,7 +64,7 @@ DESCRIPTIONS = {
 # New commands: add the ID to a group here as well as DESCRIPTIONS; anything
 # unlisted falls into an automatic 其他 group so the hook never breaks.
 CATEGORIES = [
-    ("天氣出行", ["WEATHER_TODAY", "WEATHER_COMPARE", "JACKET_CHECK", "TIDE_TIMES", "HOME_ALERTS", "WATER_OUTAGE", "MOTORWAY_CHECK", "STADIUM_EVENTS", "SCHOOL_HOLIDAYS"]),
+    ("天氣出行", ["WEATHER_TODAY", "WEATHER_COMPARE", "JACKET_CHECK", "TIDE_TIMES", "HOME_ALERTS", "WATER_OUTAGE", "MOTORWAY_CHECK", "STADIUM_EVENTS", "HOME_WARNINGS", "SCHOOL_HOLIDAYS"]),
     ("生活資訊", ["FUEL_PRICES", "BIN_DAY", "MILK_PRICES", "MORTGAGE_RATES", "STOCK_ANALYSIS", "POLYMARKET_ODDS", "PINE_INDICATOR", "PINE_STRATEGY", "EARTHQUAKES", "NEWS_HEADLINES", "WEB_SEARCH"]),
     ("日程提醒", ["MORNING_BRIEFING", "SCHEDULE_TODAY", "CREATE_REMINDER", "RECALL"]),
     ("健康記錄", ["FAST_START", "FAST_STOP", "FAST_STATUS", "LOG_WEIGHT", "LOG_WORKOUT"]),
