@@ -27,15 +27,18 @@ DESCRIPTIONS = {
     "WEATHER_TODAY": "報告奧克蘭今日天氣：氣溫、天色、最高最低溫、落雨機會",
     "WEATHER_COMPARE": "同琴日嘅紀錄比較今日天氣：最高最低差幾多度（要有琴日紀錄先得）",
     "FUEL_PRICES": "報告全國平均油價：91汽油、95汽油同柴油每公升幾多錢",
-    "BUS_TIMES": "報告Glenfield Mall嚟緊嘅三班巴士：路線同幾多分鐘後開",
     "TIDE_TIMES": "報告奧克蘭下次潮漲潮退嘅時間同水位",
+    "HOME_ALERTS": "屋企附近有冇官方緊急警報或者天氣警告",
+    "WATER_OUTAGE": "屋企附近有冇Watercare停水",
+    "MOTORWAY_CHECK": "Harbour Bridge同一號公路有冇封路或者延誤",
+    "SCHOOL_HOLIDAYS": "下次學校假期或者開學日",
     "BIN_DAY": "報告屋企下次收垃圾、廚餘同回收嘅日子",
     "MILK_PRICES": "比較附近超市3公升標準牛奶價錢，最平排最先",
     "MORTGAGE_RATES": "比較五大銀行一年定息按揭利率，最平排最先",
     "EARTHQUAKES": "報告紐西蘭最近一次有感地震：幾耐之前、邊度、幾多級、幾深",
     "NEWS_HEADLINES": "用廣東話讀出紐西蘭今日三條頭條新聞（人名地名保留英文）",
     "JACKET_CHECK": "出門前檢查：而家有冇落雨、兩個鐘內會唔會落雨，話你知使唔使帶遮帶褸",
-    "MORNING_BRIEFING": "一次過講晒：今日天氣、嚟緊嘅巴士同三條新聞",
+    "MORNING_BRIEFING": "一次過講晒：今日天氣同三條新聞",
     "QUOTE_OF_DAY": "隨機講一句周星馳電影金句",
     "MOVIE_QUOTE": "隨機講一句港產片對白，會講埋戲名同角色",
     "SCHEDULE_TODAY": "讀出你Google日曆今日嘅安排：幾點、咩事，冇嘢就話你知冇安排",
@@ -58,7 +61,7 @@ DESCRIPTIONS = {
 # New commands: add the ID to a group here as well as DESCRIPTIONS; anything
 # unlisted falls into an automatic 其他 group so the hook never breaks.
 CATEGORIES = [
-    ("天氣出行", ["WEATHER_TODAY", "WEATHER_COMPARE", "JACKET_CHECK", "BUS_TIMES", "TIDE_TIMES"]),
+    ("天氣出行", ["WEATHER_TODAY", "WEATHER_COMPARE", "JACKET_CHECK", "TIDE_TIMES", "HOME_ALERTS", "WATER_OUTAGE", "MOTORWAY_CHECK", "SCHOOL_HOLIDAYS"]),
     ("生活資訊", ["FUEL_PRICES", "BIN_DAY", "MILK_PRICES", "MORTGAGE_RATES", "STOCK_ANALYSIS", "POLYMARKET_ODDS", "PINE_INDICATOR", "PINE_STRATEGY", "EARTHQUAKES", "NEWS_HEADLINES"]),
     ("日程提醒", ["MORNING_BRIEFING", "SCHEDULE_TODAY", "CREATE_REMINDER", "RECALL"]),
     ("健康記錄", ["FAST_START", "FAST_STOP", "FAST_STATUS", "LOG_WEIGHT", "LOG_WORKOUT"]),
@@ -71,15 +74,15 @@ CATEGORIES = [
 # the NZ wall-clock HH:MM the table is sorted by ("" = recurring, listed first),
 # so a new entry lands in time order wherever it is added.
 AUTOMATIONS = [
-    ("10:00", "朝早十點", "iPhone自動攞當日簡報然後讀出嚟：天氣、巴士、新聞"),
+    ("10:00", "朝早十點", "iPhone自動攞當日簡報然後讀出嚟：天氣、新聞"),
     ("09:00", "朝早九點", "檢查牛奶價錢，如果今日最平嘅3公升奶平過琴日，推送通知去手機"),
-    ("10:05", "朝早10點05分", "監察價錢：PriceSpy上面嘅Nintendo Switch 2、Kingston Fury Beast Black DDR4記憶體、G.Skill Ripjaws V Black DDR4記憶體、Pokemon Pokopia (Switch 2)、Zelda: Tears of the Kingdom (Switch 2)、Zelda: Ocarina of Time (Switch 2)、Asus GeForce RTX 5050顯示卡、Nintendo Switch 2薩爾達40週年特別版主機；Trade Me上面嘅Nintendo Switch 2；仲有Bottle-O同Super Liquor嘅Aberlour 12年威士忌。只計有貨嘅價錢，平過或者貴過上次記錄最少1%就推送通知去手機；缺貨嘅貨品一返貨都會即刻通知"),
-    ("08:15", "朝早8點15分", "監察機票：奧克蘭飛皇后鎮嚟回，12月29日至1月15日之間去幾日（4至6日），Air NZ同Jetstar揀最平嘅組合；創新低或者平咗最少5%就推送通知去手機"),
-    ("", "每個鐘", "系統心跳檢查 — 條通道或者語音服務死咗，手機即刻收到高優先通知"),
-    ("", "每五分鐘", "指令紀錄自動同步去Notion（傾偈內容唔會離開屋企部機）"),
+    ("10:05", "朝早10點05分", "監察價錢：PriceSpy上面嘅Nintendo Switch 2、Kingston Fury Beast Black DDR4記憶體、G.Skill Ripjaws V Black DDR4記憶體、Pokemon Pokopia (Switch 2)、Zelda: Tears of the Kingdom (Switch 2)、Zelda: Ocarina of Time (Switch 2)、Asus GeForce RTX 5050顯示卡、Nintendo Switch 2薩爾達40週年特別版主機；Trade Me上面嘅Nintendo Switch 2；仲有Super Liquor嘅Aberlour 12年威士忌同Foot Locker嘅Jordan 1波鞋。只計有貨嘅價錢，平過或者貴過上次記錄最少1%就推送通知去手機；缺貨嘅貨品一返貨都會即刻通知"),
+    ("", "每十五分鐘", "系統心跳檢查 — 條通道或者語音服務死咗，手機即刻收到高優先通知"),
+    ("", "每五分鐘", "指令紀錄自動同步去Notion（傾偈內容唔會同步）"),
     ("", "每五分鐘", "檢查Cloudflare通道有冇斷線，斷咗就推送通知去手機"),
     ("", "每五分鐘", "檢查Vercel gateway有冇出錯，或者突然有大量被拒絕嘅請求（可能有人試key），有就推送通知去手機"),
     ("04:32", "凌晨4點32分", "自動清理舊紀錄：傾偈內容留30日，系統日誌留90日，指令紀錄長期保存"),
+    ("", "每三十分鐘", "屋企警報監察：附近有新嘅官方緊急警報、天氣警告或者Watercare停水就推送通知去手機；學校假期同開學前一個禮拜內提一次"),
     ("", "每分鐘", "檢查提醒事項，到咗指定時間就推送通知去手機"),
     ("06:20", "朝早6點20分", "落雨機率高過7成就推送通知提你帶遮"),
     ("", "每分鐘", "執行自訂工作流規則：聽日收垃圾今晚提你、指令出錯即刻通知"),
@@ -266,10 +269,10 @@ PAGE = """<!DOCTYPE html>
 
 <section class="about" style="--c:{c_about}">
 <div class="head"><h2>呢個係乜嘢嚟？</h2>{sw_about}</div>
-<p>一個自己屋企自己搞掂嘅廣東話語音助手。喺iPhone捷徑講廣東話，段錄音經Vercel同Cloudflare加密通道轉送返屋企部Windows機，由本地Whisper廣東話模型（GPU）認出你講乜，再對照指令表執行；唔係指令嘅嘢就交畀本地AI（gemma3）用廣東話同你傾偈，答案由iPhone讀返出嚟。喺Slack @個bot 都係行同一條路。</p>
-<p>語音辨識同AI傾偈全部喺屋企部機做；本地AI淨係識答，唔可以觸發任何指令，傾偈內容亦唔會離開屋企。查天氣、油價、巴士、股價、預測市場呢類指令會向相關公開網站攞資料；指令紀錄（唔包傾偈）會同步去Notion，提醒同監察通知經ntfy推送去手機；股票報告同AI精選嘅文字摘要由Cloudflare Workers AI寫，只會送公開財務數據同新聞。</p>
+<p>一個自己屋企自己搞掂嘅廣東話語音助手。喺iPhone捷徑講廣東話，段錄音經Vercel同Cloudflare加密通道轉送返屋企部Windows機，由本地Whisper廣東話模型（GPU）認出你講乜，再對照指令表執行；唔係指令嘅嘢就交畀AI用廣東話同你傾偈，答案由iPhone讀返出嚟。喺Slack @個bot 都係行同一條路。</p>
+<p>語音辨識喺屋企部機做；AI傾偈先用Cloudflare Workers AI（傾偈嘅文字會送去Cloudflare），用唔到先轉用屋企部機嘅本地AI。AI淨係識答，唔可以觸發任何指令。查天氣、油價、警報、股價、預測市場呢類指令會向相關公開網站攞資料；指令紀錄（唔包傾偈）會同步去Notion，提醒同監察通知經ntfy推送去手機；股票報告同AI精選嘅文字摘要由Cloudflare Workers AI寫，只會送公開財務數據同新聞。</p>
 <p>大部分指令要講啱觸發詞先會執行；提我、畫、分析股票、預測市場、pine 呢幾個就係觸發詞後面跟住你想講嘅內容。<a href="/chat.html">網頁打字版</a>係公開嘅，淨係開放{web_count}個資訊類指令，冇AI傾偈；英文咪用你瀏覽器自己嘅語音辨識。</p>
-<p class="flow">iPhone 🎤／Slack／網頁打字 → Vercel → Cloudflare Tunnel → 屋企Win11（本地Whisper認廣東話）→ 指令表／本地AI傾偈 → iPhone讀返出嚟</p>
+<p class="flow">iPhone 🎤／Slack／網頁打字 → Vercel → Cloudflare Tunnel → 屋企Win11（本地Whisper認廣東話）→ 指令表／AI傾偈 → iPhone讀返出嚟</p>
 </section>
 
 <nav class="tabs" aria-label="分頁">
@@ -284,7 +287,7 @@ PAGE = """<!DOCTYPE html>
 {filter_chips}
 </div>
 {command_groups}
-<p class="note">講其他嘢？唔使指令，直接問 — 本地AI會用廣東話答你（網頁打字版除外）。</p>
+<p class="note">講其他嘢？唔使指令，直接問 — AI會用廣東話答你（網頁打字版除外）。</p>
 </section>
 
 <section class="panel" id="automations" style="--c:{c_automations}">

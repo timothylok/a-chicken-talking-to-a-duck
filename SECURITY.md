@@ -93,6 +93,8 @@ read the file. A compromised service sees only pre-minimized data; a dead
 task or revoked grant shows up as staleness, which the command reports in
 friendly Cantonese.
 
+Home watch (`ops/home_watch.py`, 2026-12-28) follows the same shape without credentials: the home point (`HOME_LATLON`, gitignored `.env`) is matched against alert areas and outages on this machine and is not sent to any source, and the VoiceASR service only reads the cache.
+
 **Exception — Cloudflare Workers AI** (owner decision, 2026-10-01): the
 service may hold a Workers AI token (`CF_AI_TOKEN`) for LLM calls that carry
 no personal data (e.g. public news headlines, public market data). Reasoning:

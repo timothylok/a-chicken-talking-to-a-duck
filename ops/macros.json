@@ -3,8 +3,8 @@
     {
       "id": "leaving-home",
       "phrases": ["出門模式", "leaving home"],
-      "commands": ["JACKET_CHECK", "BUS_TIMES", "FUEL_PRICES"],
-      "description": "出門前一次過check：使唔使帶遮、下班車幾耐到、附近邊度油最平"
+      "commands": ["JACKET_CHECK", "FUEL_PRICES", "MOTORWAY_CHECK"],
+      "description": "出門前一次過check：使唔使帶遮、油價、條橋有冇封路"
     },
     {
       "id": "house-check",

@@ -1,6 +1,6 @@
 # 🐔🦆 A Chicken Talking to a Duck
 
-A private, Cantonese-capable voice OS: speak Cantonese into an iPhone, and a home Windows PC transcribes it, routes it through a command allowlist, and speaks the answer back — weather, buses, tides, fuel, bins, news, a morning briefing, and free-form chat, all without sending a word to a cloud AI service.
+A private, Cantonese-capable voice OS: speak Cantonese into an iPhone, and a home Windows PC transcribes it, routes it through a command allowlist, and speaks the answer back — weather, tides, fuel, bins, news, home alerts, a morning briefing, and free-form chat. Speech is transcribed at home and commands run there; only free-form chat and some public-data summaries use a cloud model (Cloudflare Workers AI).
 
 > The name comes from the Cantonese idiom 雞同鴨講 ("a chicken talking to a duck") — two parties talking past each other. Fitting for the years voice assistants spent not understanding Cantonese.
 
@@ -8,14 +8,14 @@ A private, Cantonese-capable voice OS: speak Cantonese into an iPhone, and a hom
 
 Mainstream voice assistants treat Cantonese as an afterthought — they either don't support it, force Mandarin, or mangle the 口語 (spoken register) that real Cantonese speakers actually use. And the ones that do listen send everything to someone else's cloud.
 
-We wanted a voice assistant that speaks Hong Kong-style Cantonese back, knows about life in Auckland, New Zealand (not a generic "your local weather"), and keeps the speech, the transcripts, and the AI entirely on hardware we own.
+We wanted a voice assistant that speaks Hong Kong-style Cantonese back, knows about life in Auckland, New Zealand (not a generic "your local weather"), and keeps the speech, the command routing and the history on hardware we own.
 
 ## What it does
 
 Say something in Cantonese to an iOS Shortcut and it speaks the answer back:
 
 - **今日天氣** — today's Auckland weather
-- **巴士** — live departures from the local bus stops
+- **有冇警報 / 有冇停水 / 條橋有冇事 / 幾時放假** — official emergency alerts and water outages near home (also pushed when new), North Shore motorway closures, school holidays
 - **油價** — cheapest 95 petrol nearby
 - **潮汐** — next tides, spoken with natural Cantonese time phrasing (朝早7點05分)
 - **幾時收垃圾** — Auckland Council rubbish / recycling / food-scraps days for our address
@@ -23,31 +23,31 @@ Say something in Cantonese to an iOS Shortcut and it speaks the answer back:
 - **牛奶價錢 / 按揭利率 / 地震** — cheapest 3L milk across nearby supermarkets, best 1-year mortgage rate per big-five bank, recent felt earthquakes
 - **提我聽日朝早九點買牛奶** — creates an iOS Reminder *and* pushes a phone notification at the due time (the one command where an LLM extracts data — as data only, validated in code, never as an action)
 - **帶唔帶遮** — should you grab a jacket right now? Raining or rain likely within two hours gets a warning; a leave-home iPhone automation asks it automatically at the door
-- **早晨** — a composed morning briefing: weather + buses + news
+- **早晨** — a composed morning briefing: weather + news
 - **分析股票 AAPL** — ticker price, technicals (RSI, moving averages), and a local LLM's spoken 買入/持有/沽出 take — explicitly not investment advice
 - **今日金句 / 電影金句** — Stephen Chow and HK movie quotes, because a voice assistant should have some personality
 - **畫 一隻太空貓** (Slack only) — a local Stable Diffusion model (LCM, CPU — the GPU stays reserved for speech + chat) draws it and the image lands in the channel about a minute later, fully offline
 - **系統狀態 / 重啟語音系統** — system health and voice-triggered service restart
 
-Anything that isn't a command falls through to a local LLM that replies in genuine Hong Kong 口語 — and by design its output can *never* trigger a command.
+Anything that isn't a command falls through to a chat model (Cloudflare Workers AI, with a local Ollama fallback) that replies in spoken Cantonese — and by design its output can *never* trigger a command.
 
 The same commands also work from a keyboard: @mention the bot in Slack and the answer comes back in the channel — same allowlist, same security model, and every command is tagged with the channel it came from (voice / automation / Slack). A public, unauthenticated bilingual web chat (Cantonese/English, at `/chat.html`) offers the same safe read-only subset for anyone without Slack access — no chat fallback, no destructive or personal commands.
 
 ## How we built it
 
 ```
-[iPhone mic] → HTTPS → [Vercel gateway] → [Cloudflare Tunnel] → [Win11 GPU ASR] → [Command router / local LLM] → spoken reply
+[iPhone mic] → HTTPS → [Vercel gateway] → [Cloudflare Tunnel] → [Win11 GPU ASR] → [Command router / chat model] → spoken reply
 ```
 
 - **iPhone client** — a plain iOS Shortcut: record audio, POST it, speak the reply (errors are spoken too, never silent).
 - **Gateway** — a stateless Vercel function (`gateway/api/voice.ts`): timing-safe bearer auth, content-type validation, a 4 MB body cap, and per-instance rate limiting. It forwards audio to the tunnel with Cloudflare Access service-token headers.
 - **Tunnel** — Cloudflare Tunnel to the home PC, locked with Cloudflare Access so only the gateway can get through; the Windows box is never directly exposed.
 - **ASR** — FastAPI + faster-whisper on a 4 GB GTX 1650, running as a Windows service. A Whisper `initial_prompt` built from the command vocabulary biases decoding toward the exact allowlisted phrases. Started on stock `medium`; now a Cantonese+English fine-tune of `small`, chosen by benchmarking candidates on real captured phone recordings.
-- **Command router** — an exact normalized-phrase allowlist (`asr/router.py`). Adding a command is one dict entry; the recognition prompt rebuilds itself from it. NZ data commands shell out to vetted open-source NZ data connectors (Auckland Transport, LINZ tides, Gaspy fuel, Auckland Council bins, NZ news RSS).
-- **Local LLM** — Ollama running `gemma3:4b`, chosen after a bake-off for producing the most natural spoken Cantonese; it powers the chat fallback, live headline translation, and reminder extraction, warmed at service startup.
+- **Command router** — an exact normalized-phrase allowlist (`asr/router.py`). Adding a command is one dict entry; the recognition prompt rebuilds itself from it. NZ data commands shell out to vetted open-source NZ data connectors (civil defence and MetService alerts, Watercare, NZTA, LINZ tides, Gaspy fuel, Auckland Council bins, NZ news RSS).
+- **Local LLM** — Ollama running `gemma3:4b`, chosen after a bake-off for producing the most natural spoken Cantonese; it powers live headline translation and reminder extraction, and is the chat fallback when Workers AI is unavailable. Warmed at service startup.
 - **Slack bridge** — a second front door (`gateway/api/slack.ts`): @mention the bot and the signature-verified event forwards the text through the same authenticated gateway path, with the Cantonese reply posted back to the channel. Mentions only, and Slack's delivery retries are acked and ignored so a slow command never runs twice. A burst of mentions is throttled per channel (three commands a minute) with an immediate "too fast" reply — nothing ever fails silently.
 - **Web chat** — a third, public front door (`gateway/public/chat.html` + `gateway/api/webchat.ts`): no shared secret, so it's locked down instead by scope — a fixed allowlist of 13 safe, read-only commands, no chat fallback, no destructive or personal-data commands, and its own per-IP rate limit.
-- **Ops** — everything runs as auto-restarting Windows services, with a scheduled heartbeat pinging healthchecks.io every 15 minutes so silent failure gets noticed. A fleet of small scheduled tasks does the rest: mirroring command history to Notion (chat never leaves the machine), pushing reminder notifications at their due time, watching milk prices, and pruning transcripts on a retention schedule.
+- **Ops** — everything runs as auto-restarting Windows services, with a scheduled heartbeat pinging healthchecks.io every 15 minutes so silent failure gets noticed. A fleet of small scheduled tasks does the rest: mirroring command history to Notion (chat is never mirrored), pushing reminder notifications at their due time, watching milk prices, and pruning transcripts on a retention schedule.
 - **Workflows** — a declarative IF→THEN rule file replaces IFTTT for free: schedule or history triggers, conditions tested against live command data, and ntfy/command/webhook actions (destructive commands refused by design). Rain ≥ 70% at 07:30 → umbrella push; collection day tomorrow → bins-out push at 20:00; any command errors → instant alert.
 
 ## Challenges we ran into

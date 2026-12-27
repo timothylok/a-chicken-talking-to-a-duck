@@ -23,6 +23,7 @@ import urllib.request
 import zoneinfo
 
 import health
+import home
 import recall
 
 log = logging.getLogger("router")
@@ -167,45 +168,7 @@ def _fuel_prices(lang: str = "yue") -> tuple[str, dict] | str:
     return reply, {"scope": "national", "prices": prices}
 
 
-# TheColab at-transport skill: live AT departures. BUS_STOPS holds AT stop
-# codes; defaults are the two Glenfield Mall stops (one per direction).
-AT_CLI = "D:/ai/thecolab-skills/skills/at-transport/scripts/cli.py"
-BUS_STOPS = os.environ.get("BUS_STOPS", "3881,4010")
 NZ_TZ = zoneinfo.ZoneInfo("Pacific/Auckland")
-
-
-def _bus_times() -> tuple[str, dict] | str:
-    now = dt.datetime.now(dt.timezone.utc)
-    stop_name, departures = "", []
-    for stop in BUS_STOPS.split(","):
-        data = _run_skill(AT_CLI, "departures", stop.strip(), "--json", timeout=20)
-        stop_name = stop_name or data["stop"]["stop_name"]
-        for d in data["departures"]:
-            if d.get("expected_time"):
-                when = dt.datetime.fromisoformat(d["expected_time"].replace("Z", "+00:00"))
-            elif d.get("scheduled_time"):
-                h, m, s = map(int, d["scheduled_time"].split(":"))
-                local = dt.datetime.now(NZ_TZ)
-                when = local.replace(hour=h % 24, minute=m, second=s)
-            else:
-                continue
-            minutes = round((when - now).total_seconds() / 60)
-            if 0 <= minutes <= 120:
-                departures.append((minutes, d["route_short_name"]))
-    if not departures:
-        return "而家實時系統未見有巴士喺路上，遲啲再問下"
-    departures.sort()
-    parts = [
-        f"{route}號{minutes}分鐘後" if minutes else f"{route}號即刻到"
-        for minutes, route in departures[:3]
-    ]
-    data = {
-        "stop": stop_name,
-        "departures": [
-            {"route": route, "minutes": minutes} for minutes, route in departures[:3]
-        ],
-    }
-    return f"{stop_name}巴士：" + "，".join(parts), data
 
 
 # TheColab nz-tides-surf skill: LINZ tide predictions, keyless.
@@ -1803,6 +1766,42 @@ def _briefing_agenda() -> str:
 
 
 COMMANDS = {
+    "HOME_ALERTS": {
+        "phrases": [
+            "有冇警報", "有冇緊急警報", "緊急警報", "天氣警告", "有冇天氣警告", "有冇警告", "有没有警报", "emergency alerts", "weather warnings",
+        ],
+        "destructive": False,
+        "no_bias": True,
+        "run": home.alerts_reply,
+    },
+    "WATER_OUTAGE": {
+        "phrases": [
+            "有冇停水", "停水", "停水通知", "幾時停水", "有没有停水", "water outage", "is the water off",
+        ],
+        "destructive": False,
+        "no_bias": True,
+        "run": home.water_reply,
+    },
+    "MOTORWAY_CHECK": {
+        "phrases": [
+            "條橋有冇事", "有冇封路", "封路", "大橋有冇事", "公路消息", "条桥有没有事", "motorway check", "harbour bridge",
+        ],
+        "destructive": False,
+        "no_bias": True,
+        # English street names: the comma-between-English-words pause splits them.
+        "pause_english": False,
+        "run": home.road_reply,
+        # Macros use this instead: nothing to say when the road is clear.
+        "brief": home.road_brief,
+    },
+    "SCHOOL_HOLIDAYS": {
+        "phrases": [
+            "幾時放假", "幾時放學校假", "學校假期", "幾時開學", "几时放假", "几时开学", "school holidays", "school terms",
+        ],
+        "destructive": False,
+        "no_bias": True,
+        "run": home.school_reply,
+    },
     "SYSTEM_STATUS": {
         "phrases": [
             "系統狀態", "系统状态", "系統狀況", "系统状况",
@@ -1851,15 +1850,6 @@ COMMANDS = {
         ],
         "destructive": False,
         "run": _fuel_prices,
-    },
-    "BUS_TIMES": {
-        "phrases": [
-            "巴士", "巴士幾時", "幾時有巴士", "巴士時間", "巴士时间", "巴士班次",
-            "巴西",  # observed 2026-07-14: Whisper mishears 巴士 on short clips
-            "bus", "bus times", "bus time", "when is the bus", "next bus",
-        ],
-        "destructive": False,
-        "run": _bus_times,
     },
     "TIDE_TIMES": {
         "phrases": [
@@ -2099,7 +2089,7 @@ def _normalize(text: str) -> str:
 
 # Voice macros: owner-edited ops/macros.json chains several existing
 # allowlisted commands into one combined reply under a new trigger phrase
-# (e.g. "focus mode" -> weather + bus times). Same trust model as
+# (e.g. "focus mode" -> weather + fuel prices). Same trust model as
 # ops/workflows.json (committed, no secrets, no LLM involvement) rather
 # than a dynamic plugin system -- macros can only reference commands that
 # already exist in COMMANDS, never define new behaviour.
@@ -2124,7 +2114,7 @@ def _make_macro_runner(command_ids: "list[str]"):
         sections = []
         for cid in command_ids:
             try:
-                out = COMMANDS[cid]["run"]()
+                out = COMMANDS[cid].get("brief", COMMANDS[cid]["run"])()
                 reply = out[0] if isinstance(out, tuple) else out
                 if reply:
                     sections.append(reply)
