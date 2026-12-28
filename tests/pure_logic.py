@@ -260,11 +260,11 @@ check_true("identity-free watch still reports a real drop",
 sent, _ = alert_for({"date": DAY, "price": 470.35, "title": "T"}, 470.01, None)
 check_true("sub-threshold move stays silent", not sent)
 
-# A same-day rerun (manual test, retry) must not overwrite tomorrow's baseline.
+# The watch runs twice a day, so a change since the morning run must alert.
 sent, st = alert_for({"date": "2026-09-11", "price": 840.0, "title": "T", "identity": "111"},
                      700.0, "222")
-check_true("same-day rerun sends nothing", not sent)
-check("same-day rerun leaves the baseline alone", st["price"], 840.0)
+check_true("second run of the day still alerts", len(sent) == 1)
+check("second run of the day moves the baseline", st["price"], 700.0)
 
 # A push that never left the machine must not retire the drop. Recording the
 # new price anyway lost a real $830.96 -> $780.00 Trade Me listing on

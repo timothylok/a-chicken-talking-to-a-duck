@@ -79,7 +79,7 @@ CATEGORIES = [
 AUTOMATIONS = [
     ("10:00", "朝早十點", "iPhone自動攞當日簡報然後讀出嚟：天氣、新聞"),
     ("09:00", "朝早九點", "檢查牛奶價錢，如果今日最平嘅3公升奶平過琴日，推送通知去手機"),
-    ("10:05", "朝早10點05分", "監察價錢：PriceSpy上面嘅Nintendo Switch 2、Kingston Fury Beast Black DDR4記憶體、G.Skill Ripjaws V Black DDR4記憶體、Pokemon Pokopia (Switch 2)、Zelda: Tears of the Kingdom (Switch 2)、Zelda: Ocarina of Time (Switch 2)、Asus GeForce RTX 5050顯示卡、Nintendo Switch 2薩爾達40週年特別版主機；Trade Me上面嘅Nintendo Switch 2；仲有Super Liquor嘅Aberlour 12年威士忌同Foot Locker嘅Jordan 1波鞋。只計有貨嘅價錢，平過或者貴過上次記錄最少1%就推送通知去手機；缺貨嘅貨品一返貨都會即刻通知"),
+    ("10:05", "朝早10點05分同下晝6點05分", "監察價錢：PriceSpy上面嘅Nintendo Switch 2、Kingston Fury Beast Black DDR4記憶體、G.Skill Ripjaws V Black DDR4記憶體、Pokemon Pokopia (Switch 2)、Zelda: Tears of the Kingdom (Switch 2)、Zelda: Ocarina of Time (Switch 2)、Asus GeForce RTX 5050顯示卡、Nintendo Switch 2薩爾達40週年特別版主機；Trade Me上面嘅Nintendo Switch 2；仲有Super Liquor嘅Aberlour 12年威士忌同Foot Locker嘅Jordan 1波鞋。只計有貨嘅價錢，平過或者貴過上次記錄最少1%就推送通知去手機；缺貨嘅貨品一返貨都會即刻通知"),
     ("", "每十五分鐘", "系統心跳檢查 — 條通道或者語音服務死咗，手機即刻收到高優先通知"),
     ("", "每五分鐘", "指令紀錄自動同步去Notion（傾偈內容唔會同步）"),
     ("", "每五分鐘", "檢查Cloudflare通道有冇斷線，斷咗就推送通知去手機"),

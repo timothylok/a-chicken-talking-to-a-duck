@@ -251,7 +251,6 @@ def _check_and_alert(notify, state: dict, today: str, key: str, title: str, pric
                      identity: "str | None" = None) -> None:
     prev = state.get(key)
     prev_price = prev.get("price") if prev else None
-    prev_date = prev.get("date") if prev else None
     prev_identity = prev.get("identity") if prev else None
 
     # A PriceSpy product id or a retailer URL names one item, so yesterday's
@@ -278,8 +277,7 @@ def _check_and_alert(notify, state: dict, today: str, key: str, title: str, pric
         if not sent:
             log.warning("%s: still marked out of stock -- alert failed, will retry next run", title)
             return
-        prev_date = None  # record today's price below even on a same-day rerun
-    elif prev_price is not None and prev_date != today and price >= prev_price * (1 + MIN_DROP_PCT / 100):
+    elif prev_price is not None and price >= prev_price * (1 + MIN_DROP_PCT / 100):
         # Same threshold as drops, so cent-level noise stays quiet both ways.
         # For a Trade Me search a dearer cheapest-match with a new identity
         # means the cheaper listing sold or expired.
@@ -297,7 +295,7 @@ def _check_and_alert(notify, state: dict, today: str, key: str, title: str, pric
         else:
             log.info("%s: current $%.2f, last recorded $%.2f but no listing identity -- "
                      "re-baselined, no alert", title, price, prev_price)
-    elif prev_price is not None and prev_date != today and price <= prev_price * (1 - MIN_DROP_PCT / 100):
+    elif prev_price is not None and price <= prev_price * (1 - MIN_DROP_PCT / 100):
         # A minimum drop keeps rounding noise off the phone -- any strictly-lower
         # price used to page, so Kingston moving $470.35 -> $470.01 was an alert.
         # Tradeoff: the baseline moves every day, so a slow drift down in
@@ -322,16 +320,15 @@ def _check_and_alert(notify, state: dict, today: str, key: str, title: str, pric
         log.info("%s: current $%.2f, last recorded $%s -- no alert", title, price,
                   f"{prev_price:.2f}" if prev_price is not None else "n/a (first run)")
 
-    # Only record once per day so a same-day rerun (manual test, retry)
-    # doesn't overwrite tomorrow's "yesterday" baseline with today's price.
-    # An alert that was attempted and failed to send leaves the baseline alone
-    # too: recording it anyway retired the drop after one silent loss, as a
-    # timed-out ntfy POST did to a real $830.96 -> $780.00 Trade Me listing on
-    # 2026-09-23. Keeping yesterday's baseline re-raises it on the next run.
+    # Every run records what it saw, so the 18:05 run compares against 10:05 and
+    # a change is alerted once. An alert that was attempted and failed to send
+    # leaves the baseline alone: recording it anyway retired the drop after one
+    # silent loss, as a timed-out ntfy POST did to a real $830.96 -> $780.00
+    # Trade Me listing on 2026-09-23. Keeping it re-raises it on the next run.
     if alert_failed:
         log.warning("%s: baseline left at $%.2f -- alert failed, will retry next run",
                     title, prev_price)
-    elif prev_date != today:
+    else:
         entry = {"date": today, "price": price, "title": title}
         if identity is not None:
             entry["identity"] = identity
