@@ -53,9 +53,11 @@ failed silently here. Upgrade or reconfigure it elevated.
 
 ## Measure 2 — keep agent credentials out of the service's reach
 
-Design rule: **the ASR service holds zero credentials.** Anything that needs
-a secret runs in a separate process under the user account, consuming data
-the service wrote.
+Design rule: **the ASR service holds as few credentials as possible.** Anything
+that needs a secret runs in a separate process under the user account, consuming
+data the service wrote. The exceptions are two API keys it reads from `.env`, for
+Cloudflare Workers AI and Tavily web search (both described under § External
+integrations).
 
 Current inventory:
 
@@ -272,7 +274,7 @@ Decided 2026-07-16, enforced by `ops/prune_logs.py` via the daily
 | Chat transcripts (`command == null`) | `asr/logs/history.jsonl` | **30 days** |
 | Command entries | `asr/logs/history.jsonl` | forever (mirrored to Notion) |
 | Rotated service logs (all transcripts) | `asr/logs/service-*.log` | **90 days** (phrase-mining window) |
-| Notion 語音歷史 DB | Notion cloud | forever — commands only, chat never leaves the machine |
+| Notion 語音歷史 DB | Notion cloud | forever — commands only, chat is never copied to Notion (it does go to Cloudflare Workers AI) |
 
 The pruner rewrites `history.jsonl` atomically and only within the region the
 Notion sync's byte-offset cursor has already passed, shifting the cursor by

@@ -13,6 +13,7 @@ ops/ntfy.json
 .claude/skills/*
 !.claude/skills/stock-reports/
 !.claude/skills/ops-watch-jobs/
+!.claude/skills/voice-os-internals/
 .vercel
 # generated draft reports/social posts for ops/nvidia_daily.py — personal drafts, not source
 content/nvidia-daily/
