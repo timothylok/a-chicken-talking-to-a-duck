@@ -275,3 +275,16 @@ Generalized patterns from past mistakes — apply these proactively.
 ---
 
 **These guidelines are working if:** diffs contain fewer unnecessary changes, rewrites due to overcomplication decrease, and clarifying questions arrive before mistakes rather than after.
+
+---
+
+## 12. Quality Standard
+
+Sections 1–8 win where they conflict.
+
+- A first working version is a draft: run it, look at the actual output, fix the biggest weaknesses, then stop.
+- Get the whole flow working end to end before polishing any part. No placeholders.
+- For voice features, test the live service with the phrases a person would actually say, not only unit tests.
+- Never rely on a prompt to make a model ignore untrusted text; filter in code and test with planted instructions.
+- For new features or large changes, have a fresh agent review the work and fix the serious findings.
+- Never claim a test passed unless it ran. Report known limitations and what couldn't be verified.
